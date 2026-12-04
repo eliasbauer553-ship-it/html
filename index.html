@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>RIDELIVE — Alpine Telemetry</title>
+<style>
+:root{
+  color-scheme:dark; --green:#42e6a0; --mint:#a6f4d0; --ink:#07130f;
+  --panel:rgba(7,19,15,.88); --line:rgba(166,244,208,.16);
+  --muted:#89a69a; --white:#f4fff9; --warn:#e9c77b;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:transparent;color:var(--white);overflow:hidden}
+body{padding:clamp(5px,1.3vw,16px);display:grid;place-items:center}
+#app{width:100%;height:100%;max-width:980px;max-height:620px;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:clamp(7px,1.3vw,14px);min-height:0}
+.panel{background:linear-gradient(145deg,rgba(10,27,21,.91),rgba(4,13,10,.86));border:1px solid var(--line);border-radius:clamp(12px,2vw,20px);box-shadow:0 10px 32px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.035);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);min-width:0;min-height:0}
+.main{padding:clamp(10px,2vw,20px);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand{font-size:clamp(9px,1.2vw,12px);letter-spacing:.22em;font-weight:800;color:var(--mint)}
+.subbrand{font-size:clamp(8px,1vw,10px);letter-spacing:.13em;color:var(--muted);margin-top:3px}
+.status{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:clamp(8px,1vw,10px);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:#73857d;box-shadow:0 0 0 3px rgba(115,133,125,.12)}
+.dot.live{background:var(--green);box-shadow:0 0 10px rgba(66,230,160,.8)}
+.dot.warn{background:var(--warn)}
+.gauge-wrap{position:relative;width:min(100%,440px);margin:0 auto;flex:1;min-height:0;display:grid;place-items:center}
+.gauge{width:100%;height:100%;max-height:290px;overflow:visible}
+.gauge-track{fill:none;stroke:rgba(166,244,208,.11);stroke-width:11;stroke-linecap:round}
+.gauge-progress{fill:none;stroke:url(#speedGradient);stroke-width:11;stroke-linecap:round;transform:rotate(180deg);transform-origin:160px 160px;stroke-dasharray:440;stroke-dashoffset:440;transition:stroke-dashoffset .45s ease}
+.tick{stroke:rgba(202,235,219,.48);stroke-width:1.4;stroke-linecap:round}
+.tick.major{stroke:rgba(202,235,219,.78);stroke-width:2}
+.needle{stroke:var(--mint);stroke-width:2.5;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(66,230,160,.45));transform-origin:160px 160px;transform:rotate(-90deg);transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+.hub{fill:#c5ffe3;stroke:rgba(66,230,160,.35);stroke-width:7}
+.gauge-center{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);text-align:center;width:70%}
+.speed{font-size:clamp(42px,8vw,82px);font-weight:650;letter-spacing:-.065em;line-height:.95;font-variant-numeric:tabular-nums}
+.unit{font-size:clamp(9px,1.3vw,12px);letter-spacing:.2em;color:var(--mint);margin-top:8px;font-weight:700}
+.gauge-caption{position:absolute;bottom:2%;left:0;right:0;text-align:center;color:var(--muted);font-size:clamp(8px,1vw,10px);letter-spacing:.18em}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.metric{padding:clamp(8px,1.4vw,13px);border:1px solid rgba(166,244,208,.1);border-radius:12px;background:rgba(255,255,255,.025);min-width:0}
+.metric-label{font-size:clamp(8px,1vw,10px);letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+.metric-value{font-size:clamp(18px,3vw,28px);font-weight:620;letter-spacing:-.04em;margin-top:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.metric-unit{font-size:clamp(9px,1.1vw,11px);font-weight:500;color:var(--muted);letter-spacing:0}
+.side{padding:clamp(10px,1.8vw,18px);display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.side-head{display:flex;align-items:center;justify-content:space-between}
+.section-label{font-size:clamp(9px,1.1vw,11px);letter-spacing:.18em;color:var(--mint);font-weight:750}
+.privacy{font-size:8px;letter-spacing:.12em;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:4px 7px}
+.route-box{position:relative;flex:1;min-height:95px;border:1px solid rgba(166,244,208,.1);border-radius:14px;background:radial-gradient(ellipse at 50% 100%,rgba(38,142,99,.13),transparent 65%),rgba(255,255,255,.018);overflow:hidden}
+.route-box svg{width:100%;height:100%;display:block}
+.route-grid{stroke:rgba(166,244,208,.055);stroke-width:1}
+#routeGlow{fill:none;stroke:rgba(66,230,160,.15);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+#routeLine{fill:none;stroke:url(#routeGradient);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#routeEnd{fill:#b8ffdc;filter:drop-shadow(0 0 5px rgba(66,230,160,.9))}
+.route-empty{position:absolute;inset:0;display:grid;place-items:center;color:rgba(166,244,208,.42);font-size:9px;letter-spacing:.16em;pointer-events:none}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{padding:9px 10px;border-radius:11px;background:rgba(255,255,255,.025);border:1px solid rgba(166,244,208,.08);min-width:0}
+.stat span{display:block;color:var(--muted);font-size:8px;letter-spacing:.13em;text-transform:uppercase}
+.stat strong{display:block;font-size:clamp(13px,2vw,18px);margin-top:5px;font-weight:620;font-variant-numeric:tabular-nums;white-space:nowrap}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:8px;letter-spacing:.1em}
+#detailStatus{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{font:inherit;color:var(--mint);background:rgba(66,230,160,.08);border:1px solid rgba(66,230,160,.22);border-radius:20px;padding:6px 10px;font-size:9px;letter-spacing:.08em}
+button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+@media (orientation:portrait),(max-width:520px){
+ #app{grid-template-columns:1fr;grid-template-rows:minmax(0,1.04fr) minmax(0,.96fr);max-height:none;gap:7px}
+ .main{padding:10px}
+ .gauge-wrap{max-width:340px}
+ .gauge{max-height:210px}
+ .gauge-center{top:58%}
+ .speed{font-size:clamp(38px,12vw,66px)}
+ .side{padding:10px;gap:7px}
+ .route-box{min-height:65px}
+ .metric{padding:7px 9px}
+ .metric-value{font-size:20px}
+ .stat{padding:7px 9px}
+}
+@media (max-height:360px) and (orientation:landscape){
+ body{padding:4px} #app{gap:6px}
+ .main,.side{padding:8px}
+ .gauge{max-height:165px}
+ .metric{padding:5px 8px}
+ .metric-value{font-size:17px;margin-top:2px}
+ .side{gap:6px}
+ .route-box{min-height:55px}
+ .stat{padding:5px 7px}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<main id="app" aria-label="RIDELIVE Alpine Telemetry">
+ <section class="panel main">
+  <header class="topline">
+   <div><div class="brand">RIDELIVE</div><div class="subbrand">ALPINE TELEMETRY</div></div>
+   <div class="status"><i class="dot" id="statusDot"></i><span id="statusText">GPS NICHT VERBUNDEN</span></div>
+  </header>
+  <div class="gauge-wrap">
+   <svg class="gauge" viewBox="0 0 320 205" role="img" aria-label="Geschwindigkeitsanzeige">
+    <defs>
+     <linearGradient id="speedGradient" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1b9c68"/><stop offset=".55" stop-color="#42e6a0"/><stop offset="1" stop-color="#b5ffd9"/></linearGradient>
+    </defs>
+    <path class="gauge-track" d="M 40 160 A 120 120 0 0 1 280 160"/>
+    <path class="gauge-progress" id="speedArc" d="M 40 160 A 120 120 0 0 1 280 160"/>
+    <g id="ticks"></g>
+    <line class="needle" id="needle" x1="160" y1="160" x2="160" y2="64"/>
+    <circle class="hub" cx="160" cy="160" r="6"/>
+   </svg>
+   <div class="gauge-center"><div class="speed" id="speedValue">—</div><div class="unit">KM/H</div></div>
+   <div class="gauge-caption">LIVE SPEED</div>
+  </div>
+  <div class="metrics">
+   <div class="metric"><div class="metric-label">Höhe</div><div class="metric-value" id="altitudeValue">— <span class="metric-unit">m</span></div></div>
+   <div class="metric"><div class="metric-label">Distanz</div><div class="metric-value" id="distanceValue">— <span class="metric-unit">km</span></div></div>
+  </div>
+ </section>
+ <section class="panel side">
+  <div class="side-head"><div class="section-label">RUN TRACE</div><div class="privacy">LOCAL · PRIVATE</div></div>
+  <div class="route-box">
+   <svg viewBox="0 0 300 150" preserveAspectRatio="none" aria-label="Abstrakte Streckenlinie">
+    <defs><linearGradient id="routeGradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b9c68"/><stop offset="1" stop-color="#a6f4d0"/></linearGradient></defs>
+    <path class="route-grid" d="M0 37.5H300 M0 75H300 M0 112.5H300 M75 0V150 M150 0V150 M225 0V150"/>
+    <path id="routeGlow" d=""/><path id="routeLine" d=""/><circle id="routeEnd" cx="0" cy="0" r="0"/>
+   </svg>
+   <div class="route-empty" id="routeEmpty">WAITING FOR GPS TRACE</div>
+  </div>
+  <div class="stats">
+   <div class="stat"><span>Ø Geschwindigkeit</span><strong id="avgValue">— <small>km/h</small></strong></div>
+   <div class="stat"><span>Max Speed</span><strong id="maxValue">— <small>km/h</small></strong></div>
+   <div class="stat"><span>Aufstieg</span><strong id="ascentValue">— <small>m</small></strong></div>
+   <div class="stat"><span>Abstieg</span><strong id="descentValue">— <small>m</small></strong></div>
+   <div class="stat"><span>Fahrtdauer</span><strong id="durationValue">—</strong></div>
+   <div class="stat"><span>GPS Fix</span><strong id="accuracyValue">—</strong></div>
+  </div>
+  <footer class="foot"><span id="detailStatus">TELEMETRIE WARTET AUF FREIGABE</span><button id="gpsButton" type="button">GPS STARTEN</button></footer>
+ </section>
+</main>
+<script>
+(() => {
+ 'use strict';
+ const $ = id => document.getElementById(id);
+ const els = {
+  statusDot:$('statusDot'), statusText:$('statusText'), detailStatus:$('detailStatus'),
+  speed:$('speedValue'), altitude:$('altitudeValue'), distance:$('distanceValue'),
+  avg:$('avgValue'), max:$('maxValue'), ascent:$('ascentValue'), descent:$('descentValue'),
+  duration:$('durationValue'), accuracy:$('accuracyValue'), needle:$('needle'),
+  arc:$('speedArc'), route:$('routeLine'), glow:$('routeGlow'), end:$('routeEnd'),
+  empty:$('routeEmpty'), ticks:$('ticks'), button:$('gpsButton')
+ };
+ const state = {
+  watchId:null, gpsState:'idle', lastFixAt:0, firstFixAt:0, lastAccepted:null,
+  speedKmh:null, smoothedSpeed:null, altitude:null, distanceM:0, maxSpeed:null,
+  ascentM:0, descentM:0, lastAltitude:null, lastAltitudeAt:0,
+  route:[], routeX:0, routeY:0, routeHeading:null, routeStarted:false,
+  staleTimer:null, raf:0, lastRender:0, moblinSeen:false, moblinChat:false,
+  speedScale:120, disposed:false
+ };
+ const MAX_ROUTE_POINTS=180, GPS_MAX_AGE=10000, MAX_ACCURACY=25;
+ const toNum = v => Number.isFinite(v) ? v : null;
+ const fmt = (v, digits=0) => v === null || !Number.isFinite(v) ? '—' : v.toFixed(digits);
+ const setStatus = (kind, title, detail) => {
+  state.gpsState=kind; els.statusText.textContent=title; els.detailStatus.textContent=detail;
+  els.statusDot.className='dot'+(kind==='active'?' live':(kind==='poor'||kind==='denied'?' warn':''));
+ };
+ function buildTicks(){
+  const ns='http://www.w3.org/2000/svg';
+  for(let i=0;i<=24;i++){
+   const a=Math.PI+(Math.PI*i/24), major=i%4===0, r1=major?105:111, r2=119;
+   const x1=160+Math.cos(a)*r1, y1=160+Math.sin(a)*r1;
+   const x2=160+Math.cos(a)*r2, y2=160+Math.sin(a)*r2;
+   const line=document.createElementNS(ns,'line');
+   line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);
+   line.setAttribute('class','tick'+(major?' major':''));
+   els.ticks.appendChild(line);
+  }
+ }
+ function updateSpeedGauge(speed){
+  if(speed===null){els.speed.textContent='—';els.needle.style.transform='rotate(-90deg)';els.arc.style.strokeDashoffset='440';return;}
+  if(speed>state.speedScale*0.88) state.speedScale=Math.min(240,Math.ceil(speed/20)*20+20);
+  const ratio=Math.max(0,Math.min(1,speed/state.speedScale));
+  els.speed.textContent=String(Math.round(speed));
+  els.needle.style.transform=`rotate(${-90+ratio*180}deg)`;
+  els.arc.style.strokeDashoffset=String(440*(1-ratio));
+ }
+ function render(){
+  const now=Date.now();
+  if(state.lastFixAt && now-state.lastFixAt>GPS_MAX_AGE){
+   state.speedKmh=null;state.smoothedSpeed=null;
+   if(state.gpsState==='active') setStatus('stale','GPS VERALTET','LETZTER GPS-FIX ÄLTER ALS 10 SEKUNDEN');
+  }
+  updateSpeedGauge(state.speedKmh===null?null:state.smoothedSpeed);
+  els.altitude.innerHTML=(state.altitude===null?'—':fmt(state.altitude,0))+' <span class="metric-unit">m</span>';
+  els.distance.innerHTML=(state.lastAccepted?fmt(state.distanceM/1000,2):'—')+' <span class="metric-unit">km</span>';
+  const duration=state.firstFixAt?Math.max(0,Math.floor((now-state.firstFixAt)/1000)):null;
+  els.duration.textContent=duration===null?'—':`${String(Math.floor(duration/3600)).padStart(2,'0')}:${String(Math.floor(duration%3600/60)).padStart(2,'0')}:${String(duration%60).padStart(2,'0')}`;
+  const avg=duration>0?state.distanceM/1000/(duration/3600):null;
+  els.avg.innerHTML=(avg===null?'—':fmt(avg,1))+' <small>km/h</small>';
+  els.max.innerHTML=(state.maxSpeed===null?'—':fmt(state.maxSpeed,0))+' <small>km/h</small>';
+  els.ascent.innerHTML=(state.firstFixAt?fmt(state.ascentM,0):'—')+' <small>m</small>';
+  els.descent.innerHTML=(state.firstFixAt?fmt(state.descentM,0):'—')+' <small>m</small>';
+  els.accuracy.textContent=state.lastAccepted?`±${Math.round(state.lastAccepted.accuracy)} m`:'—';
+ }
+ function haversine(a,b){
+  const rad=Math.PI/180, dLat=(b.latitude-a.latitude)*rad, dLon=(b.longitude-a.longitude)*rad;
+  const lat1=a.latitude*rad,lat2=b.latitude*rad;
+  const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+  return 6371008.8*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+ }
+ // Coordinates are used transiently for local calculations only; never logged, persisted or transmitted.
+ function addTracePoint(distance, bearing){
+  if(!state.routeStarted){state.routeStarted=true;state.routeX=150;state.routeY=125;state.route.push([state.routeX,state.routeY]);}
+  if(distance>0 && bearing!==null){
+   const step=Math.min(15,Math.max(2,distance*0.45));
+   state.routeX+=Math.sin(bearing)*step;state.routeY-=Math.cos(bearing)*step;
+   state.route.push([state.routeX,state.routeY]);
+  }
+  if(state.route.length>MAX_ROUTE_POINTS) state.route.splice(1,state.route.length-MAX_ROUTE_POINTS);
+  const pts=state.route;
+  if(!pts.length)return;
+  // Normalize only the abstract path geometry into the SVG viewport.
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const sx=260/Math.max(35,maxX-minX),sy=110/Math.max(35,maxY-minY),scale=Math.min(sx,sy);
+  const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+  const path=pts.map((p,i)=>`${i?'L':'M'} ${(150+(p[0]-cx)*scale).toFixed(1)} ${(75+(p[1]-cy)*scale).toFixed(1)}`).join(' ');
+  els.route.setAttribute('d',path);els.glow.setAttribute('d',path);
+  const last=pts[pts.length-1], ex=150+(last[0]-cx)*scale,ey=75+(last[1]-cy)*scale;
+  els.end.setAttribute('cx',ex);els.end.setAttribute('cy',ey);els.end.setAttribute('r','3.2');
+  els.empty.style.display='none';
+ }
+ function bearingBetween(a,b){
+  const rad=Math.PI/180,lat1=a.latitude*rad,lat2=b.latitude*rad,dlon=(b.longitude-a.longitude)*rad;
+  const y=Math.sin(dlon)*Math.cos(lat2);
+  const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dlon);
+  return Math.atan2(y,x);
+ }
+ function onPosition(position){
+  const c=position.coords, now=Date.now(), age=now-position.timestamp;
+  if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||!Number.isFinite(c.accuracy))return;
+  if(age>GPS_MAX_AGE){setStatus('stale','GPS VERALTET','GPS-MESSUNG IST ZU ALT');return;}
+  if(c.accuracy>MAX_ACCURACY){setStatus('poor','GPS SIGNAL SCHWACH',`GENAUIGKEIT ±${Math.round(c.accuracy)} M · WARTE AUF FIX`);return;}
+  const fix={latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,timestamp:position.timestamp};
+  if(state.lastAccepted){
+   const dt=(fix.timestamp-state.lastAccepted.timestamp)/1000;
+   if(dt<=0 || dt>30)return;
+   const d=haversine(state.lastAccepted,fix);
+   const implied=d/dt;
+   // Reject large jumps and stationary jitter relative to the reported GPS accuracy.
+   if(implied>45 || d<Math.max(2,(fix.accuracy+state.lastAccepted.accuracy)*0.12)){
+    state.lastFixAt=now;setStatus('active','GPS AKTIV','GPS-FIX VORHANDEN · BEWEGUNG GEFILTERT');return;
+   }
+   state.distanceM+=d;
+   const rawSpeed=Number.isFinite(c.speed)&&c.speed>=0&&c.speed<45?c.speed*3.6:implied*3.6;
+   state.smoothedSpeed=state.smoothedSpeed===null?rawSpeed:(state.smoothedSpeed*.72+rawSpeed*.28);
+   state.speedKmh=rawSpeed;state.maxSpeed=state.maxSpeed===null?state.smoothedSpeed:Math.max(state.maxSpeed,state.smoothedSpeed);
+   addTracePoint(d,bearingBetween(state.lastAccepted,fix));
+  } else {
+   state.firstFixAt=now;state.smoothedSpeed=Number.isFinite(c.speed)&&c.speed>=0&&c.speed<45?c.speed*3.6:null;
+   state.speedKmh=state.smoothedSpeed;
+  }
+  if(Number.isFinite(c.altitude)){
+   const altitude=c.altitude;
+   if(state.lastAltitude!==null){
+    const delta=altitude-state.lastAltitude;
+    // Ignore tiny altitude fluctuations; vertical totals are estimates from accepted GPS altitude.
+    if(Math.abs(delta)>=3){if(delta>0)state.ascentM+=delta;else state.descentM-=delta;}
+   }
+   state.lastAltitude=altitude;state.altitude=altitude;
+  }
+  state.lastAccepted=fix;state.lastFixAt=now;
+  setStatus('active','GPS AKTIV','GPS-TELEMETRIE LOKAL VERARBEITET');
+  render();
+ }
+ function onGeoError(error){
+  if(error.code===1){setStatus('denied','BERECHTIGUNG VERWEIGERT','STANDORTZUGRIFF IN iOS ERLAUBEN');stopGPS(false);}
+  else if(error.code===2)setStatus('unavailable','GPS NICHT VERFÜGBAR','STANDORTSIGNAL NICHT VERFÜGBAR');
+  else if(error.code===3)setStatus('stale','GPS TIMEOUT','WARTE AUF EINEN GÜLTIGEN GPS-FIX');
+  else setStatus('unavailable','GPS FEHLER','STANDORTDATEN NICHT VERFÜGBAR');
+ }
+ function startGPS(){
+  if(!navigator.geolocation){setStatus('unavailable','GPS NICHT VERFÜGBAR','GEOLOCATION API IN DIESEM WEBVIEW NICHT VERFÜGBAR');return;}
+  if(state.watchId!==null)return;
+  setStatus('connecting','GPS VERBINDET','WARTE AUF STANDORTFREIGABE UND GPS-FIX');
+  els.button.textContent='GPS STOPPEN';
+  try{
+   state.watchId=navigator.geolocation.watchPosition(onPosition,onGeoError,{
+    enableHighAccuracy:true,maximumAge:1000,timeout:15000
+   });
+  }catch(e){setStatus('unavailable','GPS FEHLER','GEOLOCATION KONNTE NICHT GESTARTET WERDEN');els.button.textContent='GPS STARTEN';}
+ }
+ function stopGPS(resetButton=true){
+  if(state.watchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(state.watchId);state.watchId=null;}
+  if(resetButton)els.button.textContent='GPS STARTEN';
+  if(state.gpsState!=='denied')setStatus('idle','GPS NICHT VERBUNDEN','GPS GESTOPPT · KEINE LIVE-MESSWERTE');
+  state.speedKmh=null;state.smoothedSpeed=null;render();
+ }
+ els.button.addEventListener('click',()=>state.watchId===null?startGPS():stopGPS());
+ // Moblin's documented JS bridge exposes chat and speech-to-text only, not speed/altitude/distance.
+ function connectMoblin(){
+  if(!window.moblin || typeof window.moblin.subscribe!=='function')return;
+  state.moblinSeen=true;
+  try{
+   window.moblin.subscribe({chat:{prefix:null}});
+   window.moblin.subscribe({speechToText:{}});
+   window.moblin.onmessage=(message)=>{
+    if(!message||typeof message!=='object')return;
+    if(message.chat!==undefined)state.moblinChat=true;
+    // Speech-to-text is deliberately not treated as telemetry.
+   };
+  }catch(e){state.moblinSeen=false;}
+ }
+ function tick(){
+  if(state.disposed)return;
+  const now=performance.now();
+  if(now-state.lastRender>500){render();state.lastRender=now;}
+  state.raf=requestAnimationFrame(tick);
+ }
+ function cleanup(){
+  state.disposed=true;if(state.raf)cancelAnimationFrame(state.raf);
+  if(state.watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(state.watchId);
+ }
+ buildTicks();connectMoblin();render();tick();
+ window.addEventListener('pagehide',cleanup,{once:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state.raf)cancelAnimationFrame(state.raf);}else if(!state.disposed)tick();});
+})();
+</script>
+</body>
+</html>
